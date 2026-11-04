@@ -5,7 +5,7 @@ camera.dwell_seconds, then switches to the next. A matching detection on any of 
 a clip (sound.source: library rotation, or legacy: random from a folder), servos flapping up/down and the
 light on (light.pattern: steady, strobe or random). After scare_seconds everything stops, then
 nothing fires again until cooldown_seconds have passed.
-Detection and switching keep running the whole time. Both models see the same frame.
+Detection and switching keep running the whole time. A single four-class model handles each frame.
 Animal boxes matching person boxes are rejected; smaller held animals remain eligible.
 Person regions and active trigger positions are scoped to their source camera.
 Light and sound start and stop through scare/deterrent.py (shared with scare.deter_test), which
@@ -25,6 +25,7 @@ from .camera import Camera
 from .detector import Detector
 from .deterrent import Deterrent, Shutdown, handle_signals, ignore_signals
 from .person_guard import PersonGuard
+from .confirmation import TargetConfirmer
 from .light import Light
 from .servos import Servos
 from .sound import Sound
@@ -46,14 +47,13 @@ def main() -> None:
 
     detector = Detector(ROOT / d["model"], ROOT / d["labels"], d["num_threads"],
                         d["conf_threshold"], d["iou_threshold"])
-    # Require both models before opening hardware; never silently skip person checks.
-    pd = cfg["person_detector"]
-    person_detector = Detector(ROOT / pd["model"], ROOT / pd["labels"], pd["num_threads"],
-                               pd["conf_threshold"], pd["iou_threshold"])
-    if "person" not in person_detector.labels:
-        raise ValueError("Person detector labels must include 'person'.")
+    # No second detector: the exported model must contain these four classes.
+    if detector.labels != ["raccoon", "groundhog", "squirrel", "person"]:
+        raise ValueError("Expected four-class labels: raccoon, groundhog, squirrel, person")
+    pd = cfg["person_filter"]
     # Validate policy settings before hardware initialization.
-    PersonGuard(pd["conf_threshold"], pd["hold_seconds"], pd.get("same_object_iou", 0.5))
+    PersonGuard(pd["conf_threshold"], pd["hold_seconds"], pd["same_object_iou"])
+    TargetConfirmer(rules["confirm_frames"], rules["confirm_iou"], rules["confirmation_gap_seconds"])
     log_path = (cfg.get("log") or {}).get("activations")
 
     camera = servos = None
@@ -63,12 +63,14 @@ def main() -> None:
         deterrent.log = activations
         camera = Camera(c["width"], c["height"], c["ids"])
         guards = [PersonGuard(pd["conf_threshold"], pd["hold_seconds"],
-                              pd.get("same_object_iou", 0.5)) for _ in camera.ids]
+                              pd["same_object_iou"]) for _ in camera.ids]
+        confirmers = [TargetConfirmer(rules["confirm_frames"], rules["confirm_iou"],
+                                      rules["confirmation_gap_seconds"]) for _ in camera.ids]
         deterrent.light = Light.from_config(cfg["light"])
         sound = deterrent.sound = Sound(cfg["sound"], ROOT)
         sound.prime()  # switches the shared PWM clock now, so Servos reads its final rate
         servos = Servos(cfg["servos"])
-        run(args, cfg, camera, guards, detector, person_detector, deterrent, sound, servos)
+        run(args, cfg, camera, guards, confirmers, detector, deterrent, sound, servos)
     except (KeyboardInterrupt, Shutdown) as e:
         print(f"\n[controller] stopping ({str(e) or 'Ctrl+C'})", flush=True)
     finally:
@@ -87,7 +89,7 @@ def main() -> None:
         print("[controller] stopped: lamp off, aplay stopped, GPIO released", flush=True)
 
 
-def run(args, cfg, camera, guards, detector, person_detector, deterrent, sound, servos) -> None:
+def run(args, cfg, camera, guards, confirmers, detector, deterrent, sound, servos) -> None:
     """The main loop; returns when the debug window is closed (q / Esc)."""
     if not args.headless:
         from . import display
@@ -118,9 +120,9 @@ def run(args, cfg, camera, guards, detector, person_detector, deterrent, sound, 
         if switch_t is not None:  # time the switch up to the new camera's first frame
             switch_ms = (time.monotonic() - switch_t) * 1000
             next_switch = time.monotonic() + c["dwell_seconds"]
-        people = [det for det in person_detector.detect(frame) if det.label == "person"]
-        animal_detections = detector.detect(frame)
-        detections = animal_detections + people
+        detections = detector.detect(frame)
+        people = [det for det in detections if det.label == "person"]
+        animal_detections = [det for det in detections if det.label in rules["labels"]]
         now = time.monotonic()
         guard = guards[camera.current]
         guard.update(people, now)
@@ -130,6 +132,7 @@ def run(args, cfg, camera, guards, detector, person_detector, deterrent, sound, 
         ]
         rejected = [det for det in hits if guard.blocks(det)]
         hits = [det for det in hits if not guard.blocks(det)]
+        hits = confirmers[camera.current].update(hits, now)
         if (scare_until and active_camera == camera.current and
                 active_target is not None and guard.blocks(active_target)):
             print("[controller] person matches active target box: stopping scare", flush=True)
