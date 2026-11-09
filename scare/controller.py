@@ -100,7 +100,7 @@ def main() -> None:
             deterrent.close()  # ends a running scare as shutdown: lamp off, aplay stopped, pin freed
         finally:
             if servos is not None:
-                servos.ramp(servos.down_angle, rules["return_deg_per_s"])
+                servos.ramp(servos.rest_angle, rules["return_deg_per_s"])
                 time.sleep(0.5)
                 servos.close()
             if camera is not None:
@@ -133,7 +133,7 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
           + ", ".join(f"{k} {v}" for k, v in thresholds.items())
           + f", {rules['confirm_frames']} frame(s) to confirm", flush=True)
 
-    servos.down()
+    servos.rest()
     while True:
         switch_t = None
         if len(camera.ids) > 1 and time.monotonic() >= next_switch:
@@ -194,7 +194,7 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
             print("[controller] scare over", flush=True)
             scare_until = 0.0
             deterrent.end("timeout")  # its timer already ended light and sound; this logs it
-            servos.ramp(servos.down_angle, rules["return_deg_per_s"])
+            servos.ramp(servos.rest_angle, rules["return_deg_per_s"])
             servo_up = False
 
         fps = 0.9 * fps + 0.1 / max(now - last_frame_t, 1e-6)
@@ -218,11 +218,13 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
             for i, feed in enumerate(feeds):
                 live = i == camera.current
                 if feed is None:
-                    views.append((f"{camera.names[i]}: waiting", None, [], [], False))
+                    views.append((f"{camera.names[i]}: waiting", None, [], [], False,
+                                  camera.sizes[i]))
                     continue
                 f_frame, f_dets, f_hits, f_t = feed
                 age = "live" if live else f"{now - f_t:.1f}s ago"
-                views.append((f"{camera.names[i]}: {age}", f_frame, f_dets, f_hits, live))
+                views.append((f"{camera.names[i]}: {age}", f_frame, f_dets, f_hits, live,
+                              camera.sizes[i]))
             line2 = f"{fps:.1f} fps   {len(detections)} objects   {len(hits)} confirmed animals"
             if len(camera.ids) > 1:
                 line2 += f"   switch {switch_ms:.0f} ms every {c['dwell_seconds']}s"

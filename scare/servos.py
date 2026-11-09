@@ -33,12 +33,13 @@ def _write(path: str, value) -> None:
 
 
 class Servos:
-    """Both servos move together: up(), down(), set(angle), close()."""
+    """Both servos move together: up(), down(), rest(), set(angle), close()."""
 
     def __init__(self, cfg: dict):
         self.min_us, self.max_us = cfg["min_us"], cfg["max_us"]
         self.range_deg = cfg["range_deg"]
         self.up_angle, self.down_angle = cfg["up_angle"], cfg["down_angle"]
+        self.rest_angle = cfg["rest_angle"]
         self.pins = [c["pin"] for c in cfg["channels"].values()]
         self.dirs = []
         for c in cfg["channels"].values():
@@ -88,6 +89,9 @@ class Servos:
 
     def down(self) -> None:
         self.set(self.down_angle)
+
+    def rest(self) -> None:
+        self.set(self.rest_angle)
 
     def sweep(self, seconds: float = 4.0) -> None:
         """0 -> range_deg -> 0, smoothly, in about `seconds`."""

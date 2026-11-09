@@ -31,7 +31,7 @@ python3 -m venv --system-site-packages .venv   # picamera2 + gpiozero come from 
 .venv/bin/pip install onnxruntime
 ```
 
-Two Camera Module 3s (ports A and C) and an IMX219-160 IR-CUT (port B) on an Arducam Multi Camera
+Two Camera Module 3 Wides (120°, ports A and C) and an IMX219-160 IR-CUT (160°, port B) on an Arducam Multi Camera
 Adapter V2.2, and both servos on one hardware PWM channel on GPIO19. The adapter sits on the GPIO
 header and uses GPIO4, 17 and 18 (physical pins 7, 11, 12) to switch cameras: without it seated
 there the cameras are detected but every frame comes back black. In /boot/firmware/config.txt, with `camera_auto_detect=0`:
@@ -41,7 +41,9 @@ dtoverlay=camera-mux-4port,cam0-imx708,cam1-imx219,cam2-imx708     # cam0..cam3 
 dtoverlay=pwm,pin=19,func=2
 ```
 
-then reboot. `rpicam-hello --list-cameras` should list two imx708s and an imx219. The Pi 4 has one CSI port, so
+then reboot. `rpicam-hello --list-cameras` should list two imx708s and an imx219 (through the mux the Wides show
+up as plain imx708, so `camera.models` names their tuning file; each camera streams its full
+sensor, 16:9 for the imx708s and 4:3 for the imx219). The Pi 4 has one CSI port, so
 only one camera streams at a time: the controller watches each for `camera.dwell_seconds` and
 switches (about 0.5 s). With a single camera straight on the CSI port, use `dtoverlay=imx708`
 instead; missing cameras in `camera.ids` are skipped.
@@ -64,7 +66,7 @@ Test each part on its own, from this folder:
 .venv/bin/python -m scare.camera      # saves camera_test_<n>.jpg from every camera
 .venv/bin/python -m scare.detector    # one frame (or pass an image path), prints detections
 .venv/bin/python -m scare.light       # on 2 s, then light.pattern 3 s, off
-.venv/bin/python -m scare.servos      # up, down, release
+.venv/bin/python -m scare.servos      # up, down, release (the controller rests at rest_angle)
 .venv/bin/python -m scare.servos sweep  # both servos 0-270-0, twice
 .venv/bin/python -m scare.servos mid    # centre (135), then slow sweep +/-60 around it (or pass deg)
 .venv/bin/python -m scare.sound       # plays every clip
