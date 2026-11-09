@@ -26,7 +26,7 @@ from .sound_library import Library
 class Sound:
     def __init__(self, cfg: dict, root: Path):
         self.device = cfg["device"]
-        library = Library.load(root / cfg["library"])
+        library = Library.load(root / cfg["library"], cfg.get("skip_types") or ())
         self.clips = library.clips_for()  # the generic set, in play order
         self.types = {c["id"]: c["sound_type"] for c in library.clip_records()}
         print(f"[sound] library {cfg['library']}: profile {library.profile}, "

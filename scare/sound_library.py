@@ -52,18 +52,24 @@ def round_robin(clips):
 
 
 class Library:
-    def __init__(self, data, root):
+    def __init__(self, data, root, skip_types=()):
         self.root = Path(root)
         self.profile = data["active_profile"]
         if GENERIC not in data["sets"]:
             raise ValueError("library.yaml needs a 'generic' set")
-        self.types = list(data["sets"][GENERIC])
+        types = list(data["sets"][GENERIC])
+        unknown = set(skip_types) - set(types)
+        if unknown:
+            raise ValueError(f"skip_types not in the generic set {types}: {sorted(unknown)}")
+        self.types = [t for t in types if t not in skip_types]
+        if not self.types:
+            raise ValueError("skip_types leaves no sound types to play")
         self.clips = data["clips"]
 
     @classmethod
-    def load(cls, path=LIBRARY):
+    def load(cls, path=LIBRARY, skip_types=()):
         path = Path(path)
-        return cls(yaml.safe_load(path.read_text()), path.resolve().parent)
+        return cls(yaml.safe_load(path.read_text()), path.resolve().parent, skip_types)
 
     @property
     def build_dir(self):

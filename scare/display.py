@@ -14,7 +14,7 @@ WINDOW = "Scare Force"
 HEAD_H = 26
 BAR_H = 56
 GAP = 4
-MAX_W = 1900   # the monitor is 1920 wide; three 640-wide feeds (1928) get scaled down to fit
+MAX_W = 1900   # the monitor is 1920 wide; wider (e.g. 853 + 640 + 853) gets scaled down to fit
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 GREEN, RED, WHITE, GRAY, YELLOW = (0, 200, 0), (0, 0, 255), (255, 255, 255), (150, 150, 150), (0, 220, 255)
 
@@ -46,15 +46,22 @@ def draw_feed(title: str, frame: np.ndarray | None, detections: list[Detection],
     return np.vstack([head, img])
 
 
-def show(feeds: list[tuple[str, np.ndarray | None, list[Detection], list[Detection], bool]],
+def show(feeds: list[tuple[str, np.ndarray | None, list[Detection], list[Detection], bool,
+                         tuple[int, int]]],
          status: list[tuple[str, str, bool]], line2: str) -> bool:
-    """Draw and show one frame. feeds = [(title, frame or None, detections, triggers, live), ...],
-    left to right; status = [(name, value, active), ...]. Returns False on q/Esc."""
-    h, w = next(f[1] for f in feeds if f[1] is not None).shape[:2]
-    gap = np.full((HEAD_H + h, GAP, 3), 60, np.uint8)
+    """Draw and show one frame. feeds = [(title, frame or None, detections, triggers, live,
+    (w, h) of that camera's frames), ...], left to right; status = [(name, value, active), ...].
+    Every feed keeps its own aspect (16:9 Camera Module 3 Wide, 4:3 IMX219-160), scaled to the
+    tallest one's height. Returns False on q/Esc."""
+    h = max(f[5][1] for f in feeds)
     cols = []
-    for feed in feeds:
-        cols += [draw_feed(*feed, (w, h)), gap]
+    for title, frame, dets, triggers, live, (fw, fh) in feeds:
+        img = draw_feed(title, frame, dets, triggers, live, (fw, fh))
+        if fh != h:
+            body = cv2.resize(img[HEAD_H:], (round(fw * h / fh), h), interpolation=cv2.INTER_LINEAR)
+            img = np.vstack([np.zeros((HEAD_H, body.shape[1], 3), np.uint8), body])
+            cv2.putText(img, title, (8, 18), FONT, 0.55, YELLOW if live else GRAY, 1, cv2.LINE_AA)
+        cols += [img, np.full((HEAD_H + h, GAP, 3), 60, np.uint8)]
     img = np.hstack(cols[:-1])
 
     bar = np.zeros((BAR_H, img.shape[1], 3), np.uint8)

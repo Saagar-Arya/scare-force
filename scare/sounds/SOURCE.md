@@ -24,6 +24,6 @@ clips are fine for this course project but not for commercial use.
 
 What plays: the controller plays the **generic** set (16 clips:
 human speech, shout, scream, dog bark, siren) in the library's round-robin order, from a random
-clip each run, one per scare. The raptor and woodchuck-alarm clips aren't in the generic set, so
+clip each run, one per scare, minus any types listed in `sound.skip_types` in config.yaml. The raptor and woodchuck-alarm clips aren't in the generic set, so
 their WAVs were removed here (2026-11-04); they're still in scare-force-plan, and library.yaml and
 report.csv still list them.
