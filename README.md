@@ -85,6 +85,9 @@ angle, scare/cooldown state, fps. Every scare is a row in `logs/activations.csv`
 .venv/bin/python -m scare.controller --headless  # no window
 ```
 
+The window has two sliders above the feeds: min confidence (for every trigger label) and confirm
+frames. They start at config.yaml's values, apply at once and are not saved back.
+
 ## Detection photos and the report
 
 Every confirmed detection saves the frame, an annotated copy (boxes, species, confidence, camera,

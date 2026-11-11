@@ -3,6 +3,7 @@ outputs underneath.
 
 Triggering detections are drawn red, everything else green. Only one camera streams at a time, so
 the others show their last frame, dimmed, with its age in the header.
+Two sliders above the feeds set the trigger's min confidence and confirm frames live.
 """
 
 import cv2
@@ -78,6 +79,30 @@ def show(feeds: list[tuple[str, np.ndarray | None, list[Detection], list[Detecti
                          interpolation=cv2.INTER_AREA)
     cv2.imshow(WINDOW, out)
     return cv2.waitKey(1) & 0xFF not in (ord("q"), 27)
+
+
+CONF_BAR = "min confidence %"
+FRAMES_BAR = "confirm frames"
+CONF_MIN, CONF_MAX = 5, 95
+FRAMES_MAX = 15
+
+
+def add_controls(conf: float, frames: int) -> None:
+    """Sliders above the feeds for the trigger's min confidence (percent) and confirm frames."""
+    cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE | cv2.WINDOW_GUI_NORMAL)
+    cv2.createTrackbar(CONF_BAR, WINDOW, min(max(round(conf * 100), CONF_MIN), CONF_MAX),
+                       CONF_MAX, lambda _: None)
+    cv2.setTrackbarMin(CONF_BAR, WINDOW, CONF_MIN)
+    cv2.createTrackbar(FRAMES_BAR, WINDOW, min(max(frames, 1), FRAMES_MAX), FRAMES_MAX,
+                       lambda _: None)
+    cv2.setTrackbarMin(FRAMES_BAR, WINDOW, 1)
+
+
+def read_controls() -> tuple[float, int]:
+    """The sliders now: (min confidence 0-1, confirm frames >= 1)."""
+    conf = min(max(cv2.getTrackbarPos(CONF_BAR, WINDOW), CONF_MIN), CONF_MAX)
+    frames = max(cv2.getTrackbarPos(FRAMES_BAR, WINDOW), 1)
+    return conf / 100, frames
 
 
 def close() -> None:

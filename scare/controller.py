@@ -13,6 +13,9 @@ Light and sound start and stop through scare/deterrent.py (shared with scare.det
 logs one line and one CSV row per scare. Light settings are checked before the cameras open.
 Ctrl+C, SIGTERM, SIGHUP, q / Esc or an error: the lamp is left off, aplay stopped, GPIO released.
 
+The debug window has sliders for the min confidence (all trigger labels) and confirm frames;
+moving one applies at once, starting from config.yaml's values (not saved back).
+
 Run: python -m scare.controller              (debug window; q / Esc / Ctrl+C stops)
      python -m scare.controller --headless   (no window)
 """
@@ -133,8 +136,31 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
           + ", ".join(f"{k} {v}" for k, v in thresholds.items())
           + f", {rules['confirm_frames']} frame(s) to confirm", flush=True)
 
+    detector_conf = detector.conf  # config's floor; a lower slider lowers it to match
+    if not args.headless:
+        raw = rules["min_confidence"]
+        display.add_controls(raw.get("default", min(thresholds.values()))
+                             if isinstance(raw, dict) else raw, rules["confirm_frames"])
+        controls = display.read_controls()
+    announce_at = None    # print slider changes once they settle, not on every step of a drag
+
     servos.rest()
     while True:
+        if not args.headless:
+            now_controls = display.read_controls()
+            if now_controls != controls:
+                if now_controls[0] != controls[0]:  # one value for every trigger label
+                    thresholds.update(dict.fromkeys(thresholds, now_controls[0]))
+                    detector.conf = min(detector_conf, now_controls[0])
+                if now_controls[1] != controls[1]:
+                    for confirmer in confirmers:
+                        confirmer.frames = now_controls[1]
+                controls = now_controls
+                announce_at = time.monotonic() + 1.0
+            if announce_at and time.monotonic() >= announce_at:
+                print(f"[controller] sliders: min confidence {controls[0]:.2f} (all labels), "
+                      f"{controls[1]} frame(s) to confirm", flush=True)
+                announce_at = None
         switch_t = None
         if len(camera.ids) > 1 and time.monotonic() >= next_switch:
             switch_t = time.monotonic()
@@ -225,7 +251,9 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
                 age = "live" if live else f"{now - f_t:.1f}s ago"
                 views.append((f"{camera.names[i]}: {age}", f_frame, f_dets, f_hits, live,
                               camera.sizes[i]))
-            line2 = f"{fps:.1f} fps   {len(detections)} objects   {len(hits)} confirmed animals"
+            line2 = (f"{fps:.1f} fps   {len(detections)} objects   {len(hits)} confirmed animals"
+                     f"   trigger: conf >= {min(thresholds.values()):.2f}"
+                     f" x {confirmers[0].frames} frames")
             if len(camera.ids) > 1:
                 line2 += f"   switch {switch_ms:.0f} ms every {c['dwell_seconds']}s"
             if not display.show(views, status, line2):
