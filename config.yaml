@@ -120,6 +120,8 @@ controller:
   return_deg_per_s: 90      # after a scare, ease back to servos.rest_angle this fast: jumping
                             # right after a flap reverses the servos mid-move, and that current
                             # spike can brown out their supply
+  ready_flashes: 2          # Nov 11: lamp flashes this many times when the system is live (0 = off),
+                            # so it can be told without a screen (needs the deterrent switch on)
   cooldown_seconds: 10      # quiet time after a scare before the next one
   cooldown_jitter_s: 3      # Nov 10: each cooldown is cooldown_seconds +/- this, at random (7-13 s):
                             # varied timing slows habituation
