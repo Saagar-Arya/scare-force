@@ -130,7 +130,7 @@ night:
   # Night mode: the IR camera alone watches for motion (no model); motion turns the lamp on steadily
   # and the regular cameras take turns with the detector for look_seconds (a pest in view restarts
   # it; a confirmed pest gets the usual scare). The debug window's NIGHT switch flips day/night live.
-  start: false              # true: start in night mode (headless runs use this; no switch there)
+  start: true               # Nov 15 (Nikhil): farm default. true: start in night mode (headless runs use this; no switch there)
   look_seconds: 15          # lamp on and regular cameras checked this long after motion
   motion:                   # the night window has a slider for each of the first three
     threshold: 25           # grey-level change (0-255) for a pixel to count as changed
