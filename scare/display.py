@@ -82,8 +82,54 @@ def show(feeds: list[tuple[str, np.ndarray | None, list[Detection], list[Detecti
     if out.shape[1] > MAX_W:
         out = cv2.resize(out, (MAX_W, round(out.shape[0] * MAX_W / out.shape[1])),
                          interpolation=cv2.INTER_AREA)
-    cv2.imshow(WINDOW, out)
-    return cv2.waitKey(1) & 0xFF not in (ord("q"), 27)
+    cv2.imshow(WINDOW, _with_button(out))
+    return _key(cv2.waitKey(1))
+
+
+# Manual scare: a SCARE button under the status bar (or the s key) asks the controller for one
+# scare by hand, logged with trigger_source=manual. The controller collects it with
+# scare_requested().
+BUTTON_H = 48
+SCARE_KEY = ord("s")
+_button = None        # (x1, y1, x2, y2) of the SCARE button in the image last shown
+_scare_asked = False
+
+
+def _with_button(img: np.ndarray) -> np.ndarray:
+    """img with a strip underneath holding the SCARE button (its position kept for clicks)."""
+    global _button
+    strip = np.zeros((BUTTON_H, img.shape[1], 3), np.uint8)
+    x1, y1, x2, y2 = 8, 6, 168, BUTTON_H - 6
+    cv2.rectangle(strip, (x1, y1), (x2, y2), RED, -1)
+    cv2.putText(strip, "SCARE NOW", (x1 + 18, y2 - 12), FONT, 0.65, WHITE, 2, cv2.LINE_AA)
+    cv2.putText(strip, "click or press s: light + sound + servos by hand", (x2 + 14, y2 - 12),
+                FONT, 0.5, GRAY, 1, cv2.LINE_AA)
+    _button = (x1, img.shape[0] + y1, x2, img.shape[0] + y2)
+    return np.vstack([img, strip])
+
+
+def _on_mouse(event, x, y, flags, param) -> None:
+    global _scare_asked
+    if event == cv2.EVENT_LBUTTONDOWN and _button is not None:
+        x1, y1, x2, y2 = _button
+        if x1 <= x <= x2 and y1 <= y <= y2:
+            _scare_asked = True
+
+
+def _key(k: int) -> bool:
+    """Handle a waitKey result: s asks for a scare. Returns False on q/Esc."""
+    global _scare_asked
+    k &= 0xFF
+    if k == SCARE_KEY:
+        _scare_asked = True
+    return k not in (ord("q"), 27)
+
+
+def scare_requested() -> bool:
+    """True once per click of SCARE NOW (or press of s) since the last call."""
+    global _scare_asked
+    asked, _scare_asked = _scare_asked, False
+    return asked
 
 
 CONF_BAR = "trigger conf %"
@@ -123,6 +169,7 @@ def _new_window() -> None:
         cv2.waitKey(1)
     _bars.clear()
     cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE | cv2.WINDOW_GUI_NORMAL)
+    cv2.setMouseCallback(WINDOW, _on_mouse)
 
 
 def add_controls(conf: float, person_conf: float, frames: int, ir_on: bool | None = None,
@@ -176,8 +223,8 @@ def show_night(view_bgr: np.ndarray, title: str, line1: str, line2: str, alert: 
     bar = np.zeros((BAR_H, view_bgr.shape[1], 3), np.uint8)
     cv2.putText(bar, line1, (8, 22), FONT, 0.55, RED if alert else YELLOW, 1, cv2.LINE_AA)
     cv2.putText(bar, line2, (8, 46), FONT, 0.5, WHITE, 1, cv2.LINE_AA)
-    cv2.imshow(WINDOW, np.vstack([head, view_bgr, bar]))
-    return cv2.waitKey(1) & 0xFF not in (ord("q"), 27)
+    cv2.imshow(WINDOW, _with_button(np.vstack([head, view_bgr, bar])))
+    return _key(cv2.waitKey(1))
 
 
 def close() -> None:

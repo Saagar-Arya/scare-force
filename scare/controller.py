@@ -33,6 +33,7 @@ Run: python -m scare.controller              (debug window; q / Esc / Ctrl+C sto
 import argparse
 import random
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -48,6 +49,8 @@ from .light import Light
 from .motion import MotionDetector, MotionLog, draw
 from .servos import Servos
 from .sound import Sound
+
+SCARE_FILE = Path("/tmp/scare-now")   # create it to fire one manual scare (it is removed)
 
 
 def min_confidences(rules, detector_conf: float) -> dict:
@@ -278,6 +281,26 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
             if not args.headless:
                 night_window() if night else day_window()
 
+        # the window's SCARE NOW button (or s), or creating SCARE_FILE (e.g. `touch /tmp/scare-now`
+        # over ssh, headless too): one scare by hand, day or night, cooldown or not
+        by_button = not args.headless and display.scare_requested()
+        by_file = SCARE_FILE.exists()
+        if by_file:
+            SCARE_FILE.unlink(missing_ok=True)
+        if by_button or by_file:
+            now = time.monotonic()
+            how = "window button" if by_button else str(SCARE_FILE)
+            if scare_until:
+                print(f"[controller] manual scare ({how}) ignored: a scare is running", flush=True)
+            else:
+                print(f"[controller] MANUAL SCARE ({how})", flush=True)
+                length = deterrent.start(now, "manual", rules["scare_seconds"])
+                scare_until = now + length  # the arms flap until the light and sound end
+                jit = float(rules.get("cooldown_jitter_s", 0.0))
+                quiet_until = scare_until + max(0.0, rules["cooldown_seconds"]
+                                                + random.uniform(-jit, jit))
+                next_flap = now
+
         if night and phase == "watch" and not scare_until:
             if camera.current != ir_i or watch_t0 is None:
                 camera.select(ir_i)
@@ -418,6 +441,8 @@ def run(args, cfg, camera, confirmers, thresholds, detector, deterrent, sound, s
             ]
             views = []
             for i, feed in enumerate(feeds):
+                if i in ir and not ir_on and i != camera.current:
+                    continue  # IR off: its feed is just a frozen first frame, so leave it out
                 live = i == camera.current
                 if feed is None:
                     views.append((f"{camera.names[i]}: waiting", None, [], [], False,
