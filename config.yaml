@@ -34,7 +34,7 @@ camera:
                             # A model's own exposure_value above takes precedence.
 
 detector:
-  model: models/person_pest_11s_320.onnx   # person + pest, small; nano: person_pest_11n_320.onnx,
+  model: models/person_pest_farm_v3_yolo26n_320.onnx   # person + pest, small; nano: person_pest_11n_320.onnx,
                                           # generic COCO: yolo11n_320.onnx, animals: scare_four_320.onnx
   labels: models/person_pest_labels.txt   # COCO: models/coco.txt, animals: models/scare_four_labels.txt
   num_threads: 4
@@ -103,8 +103,8 @@ sound:
 controller:
   labels: [pest]            # only pest triggers; person does not trigger or block a pest
                             # (COCO model: [teddy bear]; four-class model: [raccoon, groundhog, squirrel])
-  min_confidence: 0.15      # trigger labels (pest); low = more catches but more false alarms
-  person_min_confidence: 0.70  # person boxes below this are dropped (window, counts, logs).
+  min_confidence: 0.30      # trigger labels (pest); low = more catches but more false alarms
+  person_min_confidence: 0.50  # person boxes below this are dropped (window, counts, logs).
                             # People never trigger or block a scare either way
   confirm_frames: 1         # 1 = scare on a single qualifying frame; 3 cuts one-frame false alarms
                             # min_confidence, person_min_confidence and confirm_frames are the
