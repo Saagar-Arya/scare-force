@@ -34,7 +34,7 @@ camera:
                             # A model's own exposure_value above takes precedence.
 
 detector:
-  model: models/person_pest_farm_v3_yolo26n_320.onnx   # person + pest, small; nano: person_pest_11n_320.onnx,
+  model: models/person_pest_farm_v4_yolo26n_320.onnx   # person + pest, small; nano: person_pest_11n_320.onnx,
                                           # generic COCO: yolo11n_320.onnx, animals: scare_four_320.onnx
   labels: models/person_pest_labels.txt   # COCO: models/coco.txt, animals: models/scare_four_labels.txt
   num_threads: 4
