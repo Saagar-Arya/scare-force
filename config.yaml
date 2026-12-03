@@ -24,7 +24,7 @@ camera:
                             # +1 = twice as bright). Raise if the image is dark, lower if washed out.
 
 detector:
-  model: models/person_pest_farm_v3_yolo26n_320.onnx
+  model: models/person_pest_farm_v4_yolo26n_320.onnx
   labels: models/person_pest_labels.txt
   num_threads: 4
   conf_threshold: 0.15      # boxes below this are dropped before NMS; keep <= controller.min_confidence
